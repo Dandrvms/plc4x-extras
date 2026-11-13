@@ -19,6 +19,7 @@
 package org.apache.plc4x.malbec.s88.recipes.editor;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,6 +49,7 @@ import org.apache.plc4x.malbec.s88.core.EditProcedureLogicUseCase;
 import org.apache.plc4x.malbec.s88.core.PlantSnapshotUseCase;
 import org.apache.plc4x.malbec.s88.core.RecipeLevels;
 import org.apache.plc4x.malbec.s88.core.SetBarConditionUseCase;
+import org.apache.plc4x.malbec.s88.data.FileObjectStorage;
 import org.junit.jupiter.api.Test;
 import org.openide.filesystems.FileObject;
 import org.openide.filesystems.FileUtil;
@@ -838,6 +840,29 @@ class RecipeEditorModelTest {
         assertTrue(reopened.getLinks().stream().anyMatch(link -> skipsFromOneTransitionToAnother(link)),
                 "and the line that goes round MIX is still there after the file, in: "
                         + reopened.getLinks());
+    }
+
+    @Test
+    void aRecipeReloadsWhenItsFileChanges() throws IOException, InterruptedException {
+        FileObject file = FileUtil.createMemoryFileSystem().getRoot()
+                .createData("recipe-reload.xml");
+        write(file, RecipeBytes.of(SfcFixtures.lineal()));
+        RecipeEditorModel model = RecipeEditorModel.open(file, new FileObjectStorage(file));
+
+        S88MasterRecipe changed = SfcFixtures.lineal();
+        changed.setId("CHANGED");
+        Thread.sleep(1_100);
+        write(file, RecipeBytes.of(changed));
+        file.refresh();
+
+        assertTrue(model.reloadIfChangedFromDisk(), "and the file is read again");
+        assertEquals("CHANGED", model.getRecipe().getId());
+    }
+
+    private static void write(FileObject file, byte[] bytes) throws IOException {
+        try (OutputStream output = file.getOutputStream()) {
+            output.write(bytes);
+        }
     }
 
     @Test

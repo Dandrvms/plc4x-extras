@@ -289,6 +289,27 @@ InMemory storage = new InMemory();
         assertEquals(List.of("Calentamiento del tanque 1"), read.getDescriptions());
     }
 
+    @Test
+    void aDateWithALocalOffsetComesBackWithTheSameOffset() {
+        S88MasterRecipe master = new S88MasterRecipe("REC", S88RecipeKind.CLASS);
+        master.setVersionDate("2026-11-12T20:53:01.540-04:00");
+        master.setLastModifiedDate("2026-11-12T20:53:01.540-04:00");
+
+        InMemory storage = new InMemory();
+        repository(storage).saveRecipe(master);
+        S88MasterRecipe read = repository(storage).loadRecipe();
+
+        java.time.OffsetDateTime expected =
+                java.time.OffsetDateTime.parse("2026-11-12T20:53:01.540-04:00");
+        java.time.OffsetDateTime readVersion = java.time.OffsetDateTime.parse(read.getVersionDate());
+        java.time.OffsetDateTime readModified =
+                java.time.OffsetDateTime.parse(read.getLastModifiedDate());
+        assertEquals(expected.toInstant(), readVersion.toInstant());
+        assertEquals(expected.getOffset(), readVersion.getOffset());
+        assertEquals(expected.toInstant(), readModified.toInstant());
+        assertEquals(expected.getOffset(), readModified.getOffset());
+    }
+
     // ========== The edges ==========
 
     @Test

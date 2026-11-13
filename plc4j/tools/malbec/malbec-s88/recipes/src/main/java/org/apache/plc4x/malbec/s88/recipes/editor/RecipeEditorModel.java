@@ -72,6 +72,8 @@ public final class RecipeEditorModel {
     private S88MasterRecipe recipe;
     private S88RecipeHeader header;
     private int savedPosition;
+    private long knownLastModified;
+    private boolean saving;
 
     /** A node the chart should pick as soon as it is drawn again. */
     private String pendingChartNode;
@@ -102,6 +104,7 @@ public final class RecipeEditorModel {
             plantProvider.addChangeListener(plantWeakListener);
         }
         this.header = S88RecipeHeader.of(recipe);
+        this.knownLastModified = lastModified(recipeFile);
         undoRedo.onApplied(this::fireChanged);
     }
 
@@ -514,15 +517,19 @@ public final class RecipeEditorModel {
                 System.getProperty("user.name", S88RecipeHeader.UNKNOWN_AUTHOR))
                 .saved(now, fileName);
         saved.applyTo(recipe);
+        saving = true;
         try {
             repository.saveRecipe(recipe);
         } catch (RuntimeException failure) {
             previous.applyTo(recipe);
             header = previous;
             throw failure;
+        } finally {
+            saving = false;
         }
         header = saved;
         savedPosition = undoRedo.position();
+        knownLastModified = lastModified(recipeFile);
         fireChanged();
     }
 
@@ -536,7 +543,47 @@ public final class RecipeEditorModel {
         header = S88RecipeHeader.of(reloaded);
         undoRedo.discardAll();
         savedPosition = undoRedo.position();
+        knownLastModified = lastModified(recipeFile);
         fireChanged();
+    }
+
+    /**
+     * Reloads the recipe when the file changed outside this editor.
+     *
+     * @return true when the recipe was read again
+     */
+    public boolean reloadIfChangedFromDisk() {
+        if (recipeFile == null || saving) {
+            return false;
+        }
+        long modified = lastModified(recipeFile);
+        if (modified == knownLastModified) {
+            return false;
+        }
+        S88MasterRecipe reloaded;
+        try {
+            reloaded = repository.loadRecipe();
+        } catch (RuntimeException notReadable) {
+            return false;
+        }
+        if (reloaded == null) {
+            return false;
+        }
+        recipe = reloaded;
+        header = S88RecipeHeader.of(reloaded);
+        undoRedo.discardAll();
+        savedPosition = undoRedo.position();
+        knownLastModified = modified;
+        fireChanged();
+        return true;
+    }
+
+    private static long lastModified(FileObject file) {
+        if (file == null) {
+            return 0L;
+        }
+        java.util.Date stamp = file.lastModified();
+        return stamp == null ? 0L : stamp.getTime();
     }
 
 

@@ -19,6 +19,7 @@
 package org.apache.plc4x.malbec.s88.api;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,8 +36,8 @@ class S88RecipeHeaderTest {
                 S88RecipeKind.INSTANCE, "plant.xml", "DEMO.xml", CREATED);
 
         assertEquals("1.0", header.version());
-        assertEquals("2026-11-03T10:00:00Z", header.creationDate());
-        assertEquals("2026-11-03T10:00:00Z", header.lastModifiedDate());
+        assertSameInstant("2026-11-03T10:00:00Z", header.creationDate());
+        assertSameInstant("2026-11-03T10:00:00Z", header.lastModifiedDate());
         assertEquals("operator", header.author());
         assertEquals("A recipe", header.description());
         assertEquals(S88RecipeKind.INSTANCE, header.kind());
@@ -70,7 +71,7 @@ class S88RecipeHeaderTest {
         assertEquals(header.creationDate(), saved.creationDate());
         assertEquals(header.author(), saved.author());
         assertEquals(header.description(), saved.description());
-        assertEquals("2026-11-03T11:00:00Z", saved.lastModifiedDate());
+        assertSameInstant("2026-11-03T11:00:00Z", saved.lastModifiedDate());
         assertEquals("NEW.xml", saved.fileName());
     }
 
@@ -82,8 +83,8 @@ class S88RecipeHeaderTest {
         S88RecipeHeader filled = old.withDefaults(CREATED, "operator");
 
         assertEquals("1.0", filled.version());
-        assertEquals("2026-11-03T10:00:00Z", filled.creationDate());
-        assertEquals("2026-11-03T10:00:00Z", filled.lastModifiedDate());
+        assertSameInstant("2026-11-03T10:00:00Z", filled.creationDate());
+        assertSameInstant("2026-11-03T10:00:00Z", filled.lastModifiedDate());
         assertEquals("operator", filled.author());
         assertEquals("plant.xml", filled.areaModelFile());
         assertNull(filled.description());
@@ -101,5 +102,9 @@ class S88RecipeHeaderTest {
         assertEquals("A recipe", read.description());
         assertEquals("DEMO.xml", read.fileName());
         assertEquals(S88RecipeKind.INSTANCE, read.kind());
+    }
+
+    private static void assertSameInstant(String expected, String actual) {
+        assertEquals(Instant.parse(expected), OffsetDateTime.parse(actual).toInstant());
     }
 }

@@ -35,6 +35,8 @@ import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.UndoRedo;
 import org.openide.cookies.SaveCookie;
+import org.openide.filesystems.FileObject;
+import org.openide.filesystems.FileUtil;
 import org.openide.util.ImageUtilities;
 import org.openide.util.Lookup;
 import org.openide.util.lookup.Lookups;
@@ -158,8 +160,26 @@ public abstract class AbstractRecipeView extends JPanel implements MultiViewElem
 
     @Override
     public void componentOpened() {
+        updateWindowName();
         model.addChangeListener(onRecipeChanged);
         redrawSafely();
+    }
+
+    private void updateWindowName() {
+        TopComponent window = window();
+        if (window == null) {
+            return;
+        }
+        FileObject file = model.getRecipeFile();
+        if (file != null) {
+            window.setName(file.getName());
+            window.setToolTipText(FileUtil.getFileDisplayName(file));
+        }
+        String id = model.getRecipe().getId();
+        window.setDisplayName(id == null || id.isBlank()
+                ? file == null ? viewName() : file.getNameExt()
+                : id);
+        window.setIcon(viewIcon());
     }
 
     @Override

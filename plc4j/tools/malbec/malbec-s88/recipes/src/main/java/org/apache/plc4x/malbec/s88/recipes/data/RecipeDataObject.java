@@ -18,29 +18,29 @@
  */
 package org.apache.plc4x.malbec.s88.recipes.data;
 
-import java.beans.BeanInfo;
+import java.awt.EventQueue;
 import java.io.IOException;
 import org.apache.plc4x.malbec.s88.recipes.editor.RecipeEditorModel;
-import org.netbeans.core.api.multiview.MultiViews;
+import org.netbeans.core.spi.multiview.MultiViewElement;
+import org.netbeans.core.spi.multiview.text.MultiViewEditorElement;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.awt.ActionReferences;
 import org.openide.awt.UndoRedo;
-import org.openide.cookies.CloseCookie;
-import org.openide.cookies.OpenCookie;
 import org.openide.cookies.SaveCookie;
+import org.openide.filesystems.FileChangeAdapter;
+import org.openide.filesystems.FileEvent;
 import org.openide.filesystems.FileObject;
-import org.openide.filesystems.FileUtil;
 import org.openide.filesystems.MIMEResolver;
 import org.openide.loaders.DataObject;
 import org.openide.loaders.DataObjectExistsException;
 import org.openide.loaders.MultiDataObject;
 import org.openide.loaders.MultiFileLoader;
-import org.openide.loaders.OpenSupport;
+import org.openide.util.Lookup;
 import org.openide.util.NbBundle.Messages;
-import org.openide.windows.CloneableTopComponent;
+import org.openide.windows.TopComponent;
 
 @Messages({
     "LBL_Recipe_LOADER=Files of Recipe"
@@ -110,11 +110,38 @@ public class RecipeDataObject extends MultiDataObject implements UndoRedo.Provid
 
     private RecipeEditorModel model;
     private final SaveCookie saveCookie = new RecipeSaveCookie();
+    private boolean saveCookieAdded;
+    private final FileChangeAdapter fileListener = new FileChangeAdapter() {
+        @Override
+        public void fileChanged(FileEvent event) {
+            reloadModelFromDisk();
+        }
+    };
 
     public RecipeDataObject(FileObject pf, MultiFileLoader loader) throws DataObjectExistsException, IOException {
         super(pf, loader);
-        getCookieSet().add(new RecipeOpenSupport());
+        registerEditor(MIME_TYPE, true);
+        getPrimaryFile().addFileChangeListener(fileListener);
         getCookieSet().assign(UndoRedo.Provider.class, this);
+    }
+
+    @MultiViewElement.Registration(
+            displayName = "XML",
+            iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/recipe.png",
+            mimeType = MIME_TYPE,
+            persistenceType = TopComponent.PERSISTENCE_ONLY_OPENED,
+            preferredID = "RecipeXmlSource",
+            position = 300
+    )
+    public static MultiViewEditorElement createEditor(Lookup lookup) {
+        return new MultiViewEditorElement(lookup);
+    }
+
+    private void reloadModelFromDisk() {
+        RecipeEditorModel current = modelOrNull();
+        if (current != null) {
+            EventQueue.invokeLater(current::reloadIfChangedFromDisk);
+        }
     }
 
     @Override
@@ -146,12 +173,12 @@ public class RecipeDataObject extends MultiDataObject implements UndoRedo.Provid
 
     private void applyModifiedState(boolean modified) {
         setModified(modified);
-        if (modified) {
-            if (getCookieSet().getCookie(SaveCookie.class) == null) {
-                getCookieSet().add(saveCookie);
-            }
-        } else {
+        if (modified && !saveCookieAdded) {
+            getCookieSet().add(saveCookie);
+            saveCookieAdded = true;
+        } else if (!modified && saveCookieAdded) {
             getCookieSet().remove(saveCookie);
+            saveCookieAdded = false;
         }
     }
 
@@ -163,42 +190,6 @@ public class RecipeDataObject extends MultiDataObject implements UndoRedo.Provid
     public UndoRedo getUndoRedo() {
         RecipeEditorModel current = modelOrNull();
         return current == null ? UndoRedo.NONE : current.getUndoRedo();
-    }
-
-    private final class RecipeOpenSupport extends OpenSupport implements OpenCookie, CloseCookie {
-
-        RecipeOpenSupport() {
-            super(RecipeDataObject.this.getPrimaryEntry());
-        }
-
-        @Override
-        public void open() {
-            try {
-                model();
-            } catch (RuntimeException failure) {
-                DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
-                        "'" + getPrimaryFile().getNameExt() + "' could not be opened.\n"
-                                + failure.getMessage(),
-                        NotifyDescriptor.ERROR_MESSAGE));
-                return;
-            }
-            super.open();
-        }
-
-        @Override
-        protected CloneableTopComponent createCloneableTopComponent() {
-            CloneableTopComponent window =
-                    MultiViews.createCloneableMultiView(MIME_TYPE, RecipeDataObject.this);
-            RecipeEditorModel current = modelOrNull();
-            String displayName = current != null && current.getRecipe().getId() != null
-                    ? current.getRecipe().getId()
-                    : getPrimaryFile().getNameExt();
-            window.setName(getPrimaryFile().getName());
-            window.setDisplayName(displayName);
-            window.setToolTipText(FileUtil.getFileDisplayName(getPrimaryFile()));
-            window.setIcon(getNodeDelegate().getIcon(BeanInfo.ICON_COLOR_16x16));
-            return window;
-        }
     }
 
     private final class RecipeSaveCookie implements SaveCookie {

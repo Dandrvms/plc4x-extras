@@ -24,7 +24,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -134,7 +134,7 @@ final class RecipeHeaderDialog extends JDialog {
             return "—";
         }
         try {
-            return DATE.format(Instant.parse(value));
+            return DATE.format(OffsetDateTime.parse(value).toInstant());
         } catch (DateTimeParseException notAnInstant) {
             return value;
         }

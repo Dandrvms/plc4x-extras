@@ -19,6 +19,8 @@
 package org.apache.plc4x.malbec.s88.api;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 
@@ -51,7 +53,7 @@ public record S88RecipeHeader(String version, String creationDate, String lastMo
     /** The header a new recipe starts with. */
     public static S88RecipeHeader created(String author, String description, S88RecipeKind kind,
                                           String areaModelFile, String fileName, Instant now) {
-        String timestamp = Objects.requireNonNull(now, "now").toString();
+        String timestamp = timestamp(now);
         return new S88RecipeHeader(FIRST_VERSION, timestamp, timestamp,
                 author == null || author.isBlank() ? UNKNOWN_AUTHOR : author,
                 description, kind == null ? S88RecipeKind.INSTANCE : kind,
@@ -61,7 +63,7 @@ public record S88RecipeHeader(String version, String creationDate, String lastMo
 
     /** Fills the fields an old recipe did not carry. */
     public S88RecipeHeader withDefaults(Instant now, String defaultAuthor) {
-        String timestamp = Objects.requireNonNull(now, "now").toString();
+        String timestamp = timestamp(now);
         String fallbackAuthor = defaultAuthor == null || defaultAuthor.isBlank()
                 ? UNKNOWN_AUTHOR : defaultAuthor;
         return new S88RecipeHeader(
@@ -76,9 +78,14 @@ public record S88RecipeHeader(String version, String creationDate, String lastMo
 
     /** The same header after a save. */
     public S88RecipeHeader saved(Instant now, String currentFileName) {
-        return new S88RecipeHeader(version, creationDate, Objects.requireNonNull(now, "now").toString(),
+        return new S88RecipeHeader(version, creationDate, timestamp(now),
                 author, description, kind, areaModelFile,
                 currentFileName == null || currentFileName.isBlank() ? fileName : currentFileName);
+    }
+
+    private static String timestamp(Instant now) {
+        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+                Objects.requireNonNull(now, "now").atZone(ZoneId.systemDefault()));
     }
 
     /** Writes the header into the recipe, without adding the description twice. */

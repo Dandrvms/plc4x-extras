@@ -21,6 +21,7 @@ package org.apache.plc4x.malbec.s88.impl;
 
 import org.netbeans.spi.project.ui.support.ProjectChooser;
 import org.openide.modules.OnStart;
+import org.openide.util.NbPreferences;
 
 import java.io.File;
 
@@ -28,6 +29,9 @@ import java.io.File;
 public class FolderInstaller implements Runnable {
     @Override
     public void run() {
+        NbPreferences.root().node("org/netbeans/modules/versioning/ui")
+                .putBoolean("keepForever", true);
+
         File dir = new File(System.getProperty("user.home"), "MalbecProjects");
 
         if(!dir.exists()) {
