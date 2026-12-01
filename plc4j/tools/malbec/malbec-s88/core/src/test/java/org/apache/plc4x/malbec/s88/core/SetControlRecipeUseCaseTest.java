@@ -37,27 +37,23 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Setting a master recipe for one batch.
+ * Creating a control recipe from a master.
  * <p>
- * The one that matters here is the first test: a master written by class has to produce a control
- * recipe still written by class. Turning it into a per-instance recipe would mean inventing an answer
- * about which unit this batch gets, and putting it in the file would mean the file claims something
- * about the plant that is not true until the batch is running.
+ * The control recipe is a copy for one batch and starts addressed by equipment. The class hints of
+ * the master come through so the control recipe can be bound before it runs.
  */
 class SetControlRecipeUseCaseTest {
 
     @Test
-    void aMasterWrittenByClassGivesAControlRecipeStillWrittenByClass() {
+    void aMasterWrittenByClassGivesAnInstanceAddressedControlRecipe() {
         S88MasterRecipe master = master(S88RecipeKind.CLASS);
         assertTrue(master.getAllElements().get(0).getActualEquipmentIds().isEmpty());
 
         S88ControlRecipe control = new SetControlRecipeUseCase().from(master, "LOTE_2026_014");
 
-        assertSame(S88RecipeKind.CLASS, control.getKind(),
-                "a plant may have a thousand identical tanks and the recipe that names the class is"
-                        + " the recipe that lets any of them do the work; choosing one here would be"
-                        + " inventing an answer nobody gave");
-        assertTrue(control.addressesByClass());
+        assertSame(S88RecipeKind.INSTANCE, control.getKind(),
+                "a control recipe is for one batch and must name the equipment it runs on");
+        assertFalse(control.addressesByClass());
         assertEquals("HEATER", control.getAllElements().get(0).getEquipmentClassId(),
                 "and the class comes through, so the recipe still says which class of equipment it"
                         + " needs");
@@ -81,12 +77,14 @@ class SetControlRecipeUseCaseTest {
 
     @Test
     void aControlRecipeIsSetForTheBatchItIsGiven() {
-        S88ControlRecipe control = new SetControlRecipeUseCase().from(master(S88RecipeKind.CLASS),
-                "LOTE_2026_014");
+        S88MasterRecipe master = master(S88RecipeKind.CLASS);
+        master.setVersion("1.0");
+        S88ControlRecipe control = new SetControlRecipeUseCase().from(master, "LOTE_2026_014");
 
         assertEquals("LOTE_2026_014", control.getBatchId());
         assertEquals("CTL_LOTE_2026_014", control.getId());
         assertEquals("REC_MAESTRA", control.getSourceRecipeId());
+        assertEquals("1.0", control.getSourceRecipeVersion());
     }
 
     @Test
@@ -147,7 +145,7 @@ class SetControlRecipeUseCaseTest {
                 "the kind is written down once, as the control recipe's own answer, rather than"
                         + " carried over from the copy and overwriting it");
         assertEquals(1, sourceEntries);
-        assertSame(S88RecipeKind.CLASS, org.apache.plc4x.malbec.s88.api.S88MasterRecipe
+        assertSame(S88RecipeKind.INSTANCE, org.apache.plc4x.malbec.s88.api.S88MasterRecipe
                 .readStoredKind(control));
     }
 

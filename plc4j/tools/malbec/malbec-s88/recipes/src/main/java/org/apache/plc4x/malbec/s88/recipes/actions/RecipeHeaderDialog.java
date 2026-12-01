@@ -40,7 +40,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
 import org.apache.plc4x.malbec.s88.api.S88RecipeHeader;
-import org.apache.plc4x.malbec.s88.api.S88RecipeKind;
+import org.apache.plc4x.malbec.s88.api.S88RecipeType;
 
 /** Shows the ISA-88 header of a recipe without letting anyone change it. */
 final class RecipeHeaderDialog extends JDialog {
@@ -68,7 +68,12 @@ final class RecipeHeaderDialog extends JDialog {
         add(form, constraints, "Last modified", date(header.lastModifiedDate()));
         add(form, constraints, "Author", text(header.author()));
         addDescription(form, constraints, text(header.description()));
-        add(form, constraints, "Type", header.kind() == S88RecipeKind.CLASS ? "Class" : "Instance");
+        add(form, constraints, "Type", type(header.type()));
+        if (header.type() == S88RecipeType.CONTROL) {
+            add(form, constraints, "Batch", text(header.batchId()));
+            add(form, constraints, "Source recipe", text(header.sourceRecipeId()));
+            add(form, constraints, "Source version", text(header.sourceRecipeVersion()));
+        }
         add(form, constraints, "Area model", text(header.areaModelFile()));
         String fileName = header.fileName() == null || header.fileName().isBlank()
                 ? currentFileName : header.fileName();
@@ -127,6 +132,17 @@ final class RecipeHeaderDialog extends JDialog {
 
     private static String text(String value) {
         return value == null || value.isBlank() ? "—" : value;
+    }
+
+    private static String type(S88RecipeType type) {
+        if (type == null) {
+            return "—";
+        }
+        return switch (type) {
+            case MASTER -> "Master";
+            case CONTROL -> "Control";
+            case LEGACY -> "Legacy instance";
+        };
     }
 
     private static String date(String value) {

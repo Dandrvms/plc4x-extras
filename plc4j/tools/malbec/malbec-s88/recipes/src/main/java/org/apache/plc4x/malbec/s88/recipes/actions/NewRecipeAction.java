@@ -53,7 +53,7 @@ public class NewRecipeAction extends AbstractAction implements ContextAwareActio
     }
 
     private NewRecipeAction(Lookup context) {
-        super("New Recipe");
+        super("New Master Recipe");
         this.context = context;
     }
 
@@ -81,12 +81,11 @@ public class NewRecipeAction extends AbstractAction implements ContextAwareActio
 
         FileObject recipeXml = null;
         try {
-            S88MasterRecipe recipe = CreateMasterRecipeUseCase.execute(name, draft.kind());
+            S88MasterRecipe recipe = CreateMasterRecipeUseCase.execute(name);
             recipeXml = project.getProjectDirectory().createData(fileName);
-            S88RecipeHeader header = S88RecipeHeader.created(
+            S88RecipeHeader header = S88RecipeHeader.createdMaster(
                     System.getProperty("user.name", S88RecipeHeader.UNKNOWN_AUTHOR),
-                    draft.description(), draft.kind(), S88RecipeHeader.PLANT_FILE, fileName,
-                    Instant.now());
+                    draft.description(), S88RecipeHeader.PLANT_FILE, fileName, Instant.now());
             header.applyTo(recipe);
             S88RecipeProjectServices.createRepository("xml", new FileObjectStorage(recipeXml))
                     .saveRecipe(recipe);

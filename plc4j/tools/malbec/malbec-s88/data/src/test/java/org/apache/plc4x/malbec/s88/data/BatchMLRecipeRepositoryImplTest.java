@@ -20,6 +20,7 @@ package org.apache.plc4x.malbec.s88.data;
 
 import org.apache.plc4x.malbec.s88.api.DataType;
 import org.apache.plc4x.malbec.s88.api.S88ChartLayout;
+import org.apache.plc4x.malbec.s88.api.S88ControlRecipe;
 import org.apache.plc4x.malbec.s88.api.S88Position;
 import org.apache.plc4x.malbec.s88.api.S88ConditionExpression;
 import org.apache.plc4x.malbec.s88.api.S88ConditionOperator;
@@ -287,6 +288,31 @@ InMemory storage = new InMemory();
         assertEquals("2", read.getVersion());
         assertEquals("2026-10-01T09:00:00Z", read.getVersionDate());
         assertEquals(List.of("Calentamiento del tanque 1"), read.getDescriptions());
+    }
+
+    @Test
+    void aControlRecipeIsWrittenAndReadAsAControlRecipe() {
+        S88ControlRecipe control = new S88ControlRecipe(
+                "CTL_LOTE-1", "LOTE-1", S88RecipeKind.INSTANCE);
+        control.setSourceRecipeId("MASTER-1");
+        control.setSourceRecipeVersion("2.0");
+        control.addDescription("Control recipe for the batch");
+
+        InMemory storage = new InMemory();
+        repository(storage).saveRecipe(control);
+        S88MasterRecipe read = repository(storage).loadRecipe();
+
+        assertTrue(read instanceof S88ControlRecipe);
+        S88ControlRecipe readControl = (S88ControlRecipe) read;
+        assertEquals("CTL_LOTE-1", readControl.getId());
+        assertEquals("LOTE-1", readControl.getBatchId());
+        assertEquals("MASTER-1", readControl.getSourceRecipeId());
+        assertEquals("2.0", readControl.getSourceRecipeVersion());
+        assertSame(S88RecipeKind.INSTANCE, readControl.getKind());
+        assertEquals(1,
+                readable(storage).getBatchInformation().sizeOfControlRecipeArray());
+        assertEquals(0,
+                readable(storage).getBatchInformation().sizeOfMasterRecipeArray());
     }
 
     @Test

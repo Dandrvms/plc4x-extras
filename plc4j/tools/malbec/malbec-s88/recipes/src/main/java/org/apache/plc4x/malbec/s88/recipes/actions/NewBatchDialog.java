@@ -26,10 +26,6 @@ import java.awt.Insets;
 import java.awt.Window;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -37,34 +33,23 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
-import org.apache.plc4x.malbec.s88.api.S88Element;
-import org.apache.plc4x.malbec.s88.api.S88ElementClass;
-import org.apache.plc4x.malbec.s88.api.S88Level;
-import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
-import org.apache.plc4x.malbec.s88.api.S88PlantSnapshot;
-import org.apache.plc4x.malbec.s88.api.S88RecipeElement;
-import org.apache.plc4x.malbec.s88.core.BindRecipeStepUseCase;
-import org.apache.plc4x.malbec.s88.core.RecipeLevels;
+import org.apache.plc4x.malbec.s88.api.S88ControlRecipe;
 
-/** Collects the identity, output folder and equipment of a new simulated batch. */
+/** Collects the output folder and speed of a simulated control recipe run. */
 final class NewBatchDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
 
-    private final JTextField batchId = new JTextField(28);
     private final JTextField output = new JTextField(36);
-    private final JComboBox<String> speed = new JComboBox<>(new String[]{"1x", "5x", "10x", "30x", "60x"});
+    private final JComboBox<String> speed =
+            new JComboBox<>(new String[]{"1x", "5x", "10x", "30x", "60x"});
     private final JLabel status = new JLabel(" ");
-    private final List<EquipmentRow> equipment = new ArrayList<>();
 
     private BatchDetails result;
 
-    NewBatchDialog(Window owner, S88MasterRecipe recipe, S88PlantSnapshot plant,
-                   String suggestedBatchId, Path defaultOutput) {
+    NewBatchDialog(Window owner, S88ControlRecipe control, Path defaultOutput) {
         super(owner, "Run Simulation", ModalityType.APPLICATION_MODAL);
-        batchId.setText(suggestedBatchId);
         output.setText(defaultOutput == null ? "" : defaultOutput.toString());
         speed.setSelectedItem("10x");
 
@@ -75,28 +60,10 @@ final class NewBatchDialog extends JDialog {
         constraints.insets = new Insets(3, 3, 3, 3);
         constraints.gridx = 0;
         constraints.gridy = 0;
-        addLine(form, constraints, "Batch id:", batchId);
+        addLine(form, constraints, "Batch id:", new JLabel(control.getBatchId()));
         addOutput(form, constraints);
         addLine(form, constraints, "Speed:", speed);
         addLine(form, constraints, "Profile:", new JLabel("defaults"));
-
-        if (plant != null) {
-            for (S88RecipeElement element : recipe.getAllElements()) {
-                if (element.getEquipmentClassId() == null
-                        || element.getEquipmentClassId().isBlank()) {
-                    continue;
-                }
-                List<String> choices = choices(plant, element);
-                JComboBox<String> combo = new JComboBox<>(choices.toArray(new String[0]));
-                if (!choices.isEmpty()) {
-                    combo.setSelectedIndex(0);
-                }
-                equipment.add(new EquipmentRow(element.getId(), element.getEquipmentClassId(),
-                        combo));
-                addLine(form, constraints, element.getId() + " [" + element.getEquipmentClassId() + "]:",
-                        combo);
-            }
-        }
 
         JPanel south = new JPanel(new BorderLayout(8, 0));
         south.setBorder(BorderFactory.createEmptyBorder(6, 12, 12, 12));
@@ -110,9 +77,9 @@ final class NewBatchDialog extends JDialog {
         buttons.add(run);
         south.add(buttons, BorderLayout.EAST);
 
-        add(new JScrollPane(form), BorderLayout.CENTER);
+        add(form, BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
-        setSize(new Dimension(700, 520));
+        setSize(new Dimension(620, 260));
         setLocationRelativeTo(owner);
         getRootPane().setDefaultButton(run);
     }
@@ -154,11 +121,6 @@ final class NewBatchDialog extends JDialog {
     }
 
     private void accept() {
-        String id = batchId.getText() == null ? "" : batchId.getText().trim();
-        if (id.isEmpty()) {
-            status.setText("A batch needs an id.");
-            return;
-        }
         String folder = output.getText() == null ? "" : output.getText().trim();
         if (folder.isEmpty()) {
             status.setText("Choose an output folder.");
@@ -171,13 +133,6 @@ final class NewBatchDialog extends JDialog {
             status.setText("That output folder is not a valid path.");
             return;
         }
-        Map<String, String> overrides = new LinkedHashMap<>();
-        for (EquipmentRow row : equipment) {
-            Object selected = row.choice().getSelectedItem();
-            if (selected != null && !selected.toString().isBlank()) {
-                overrides.put(row.elementId(), selected.toString());
-            }
-        }
         double factor = switch (String.valueOf(speed.getSelectedItem())) {
             case "1x" -> 1.0;
             case "5x" -> 5.0;
@@ -185,48 +140,11 @@ final class NewBatchDialog extends JDialog {
             case "60x" -> 60.0;
             default -> 10.0;
         };
-        result = new BatchDetails(id, folderPath, overrides, factor);
+        result = new BatchDetails(folderPath, factor);
         dispose();
     }
 
-    private static List<String> choices(S88PlantSnapshot plant, S88RecipeElement element) {
-        S88Level level = RecipeLevels.boundTo(element.getKind());
-        if (level == null) {
-            return List.of();
-        }
-        String classId = element.getEquipmentClassId();
-        List<String> accepted = new ArrayList<>();
-        for (String id : BindRecipeStepUseCase.choices(plant, false, element.getKind())) {
-            S88Element candidate = plant.findById(id).orElse(null);
-            if (candidate != null && isOfClass(candidate, classId)) {
-                accepted.add(id);
-            }
-        }
-        return accepted;
-    }
-
-    private static boolean isOfClass(S88Element element, String classId) {
-        S88ElementClass direct = element.getElementClass();
-        if (direct != null && classId.equals(direct.getName())) {
-            return true;
-        }
-        for (S88ElementClass candidate : element.getElementClasses()) {
-            if (candidate != null && classId.equals(candidate.getName())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private record EquipmentRow(String elementId, String classId, JComboBox<String> choice) {
-    }
-
     /** What the dialog gathers for the run. */
-    record BatchDetails(String batchId, Path outputRoot, Map<String, String> equipmentOverrides,
-                        double speed) {
-
-        BatchDetails {
-            equipmentOverrides = Map.copyOf(equipmentOverrides);
-        }
+    record BatchDetails(Path outputRoot, double speed) {
     }
 }

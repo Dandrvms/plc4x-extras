@@ -23,13 +23,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.apache.plc4x.malbec.s88.api.S88ControlRecipe;
-import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
 import org.apache.plc4x.malbec.s88.api.S88PlantSnapshot;
 import org.apache.plc4x.malbec.s88.batch.model.PreparedCondition;
 import org.apache.plc4x.malbec.s88.batch.model.PreparedSetpoint;
 import org.apache.plc4x.malbec.s88.batch.model.SimulationProfile;
 import org.apache.plc4x.malbec.s88.core.RecipeConformance;
-import org.apache.plc4x.malbec.s88.core.SetControlRecipeUseCase;
 
 /** Turns a batch request into a payload for the simulated PLC. */
 public final class BatchPayloadFactory {
@@ -42,36 +40,27 @@ public final class BatchPayloadFactory {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         PayloadValidator.validateRequest(request, errors);
-        if (request == null || request.master() == null || request.plant() == null) {
+        if (request == null || request.control() == null || request.plant() == null) {
             return new PrepareResult(null, errors, warnings);
         }
 
-        S88MasterRecipe master = request.master();
+        S88ControlRecipe control = request.control();
         S88PlantSnapshot plant = request.plant();
-        String batchId = request.batchId();
+        String batchId = control.getBatchId();
 
-        RecipeConformance conformance = RecipeConformance.of(master, plant);
+        RecipeConformance conformance = RecipeConformance.of(control, plant);
         errors.addAll(conformance.excess());
         errors.addAll(conformance.deficit());
         warnings.addAll(conformance.warnings());
 
-        List<PayloadValidator.ChartRef> charts = PayloadValidator.charts(master, errors);
+        List<PayloadValidator.ChartRef> charts = PayloadValidator.charts(control, errors);
         PayloadValidator.validateCharts(charts, errors);
 
-        S88ControlRecipe control = null;
-        if (batchId != null && !batchId.isBlank()) {
-            try {
-                control = new SetControlRecipeUseCase().from(master, batchId);
-            } catch (IllegalArgumentException cannotSet) {
-                errors.add(cannotSet.getMessage());
-            }
-        }
-
-        EquipmentAllocator.Allocation allocation = EquipmentAllocator.allocate(master, plant,
+        EquipmentAllocator.Allocation allocation = EquipmentAllocator.allocate(control, plant,
                 request.equipmentOverrides(), charts, errors);
-        Map<String, PreparedCondition> conditions = PayloadValidator.prepareConditions(master,
+        Map<String, PreparedCondition> conditions = PayloadValidator.prepareConditions(control,
                 plant, charts, allocation, errors);
-        Map<String, List<PreparedSetpoint>> setpoints = PayloadValidator.prepareSetpoints(master,
+        Map<String, List<PreparedSetpoint>> setpoints = PayloadValidator.prepareSetpoints(control,
                 plant, charts, allocation, warnings, errors);
 
         SimulationProfile profile = request.profile() != null
@@ -82,7 +71,9 @@ public final class BatchPayloadFactory {
         if (!errors.isEmpty()) {
             return new PrepareResult(null, errors, warnings);
         }
-        BatchPayload payload = new BatchPayload(batchId, master.getId(), master.getVersion(),
+        String sourceRecipeId = control.getSourceRecipeId() == null
+                ? control.getId() : control.getSourceRecipeId();
+        BatchPayload payload = new BatchPayload(batchId, sourceRecipeId, control.getVersion(),
                 Instant.now(), control, plant, allocation.moduleOfStep(), allocation.unitOfStep(),
                 conditions, setpoints, profile, warnings);
         return new PrepareResult(payload, errors, warnings);

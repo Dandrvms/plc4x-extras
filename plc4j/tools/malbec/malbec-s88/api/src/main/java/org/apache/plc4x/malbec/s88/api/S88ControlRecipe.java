@@ -26,11 +26,8 @@ package org.apache.plc4x.malbec.s88.api;
  * often as the process needs, while a control recipe belongs to one run and is what the plant is
  * working on right now.
  * <p>
- * <b>How it names its equipment is not decided here.</b> A control recipe that came from a master
- * written by class still names the class, because that is the whole point of a class recipe: it says
- * "a unit of this class", and which unit of the hundred that is gets decided while the batch is
- * running, not while the recipe is being written. Nothing in the recipe file says which unit it was,
- * and turning the recipe into a per-instance one here would mean inventing an answer nobody gave.
+ * A control recipe names particular equipment. It starts as a copy of the master, keeps the class
+ * hints the master used, and is not runnable until those hints have been bound to equipment.
  */
 public class S88ControlRecipe extends S88MasterRecipe {
 
@@ -41,6 +38,9 @@ public class S88ControlRecipe extends S88MasterRecipe {
      */
     public static final String SOURCE_RECIPE_ID = "SourceRecipeID";
 
+    /** The version of the master recipe this one was set from. */
+    public static final String SOURCE_RECIPE_VERSION = "SourceRecipeVersion";
+
     private String batchId;
 
     public S88ControlRecipe() {
@@ -50,8 +50,7 @@ public class S88ControlRecipe extends S88MasterRecipe {
     /**
      * @param id     id of the control recipe
      * @param batchId batch this run is for
-     * @param kind   how the recipe names its equipment, which is the kind the master recipe used and
-     *               is not chosen here
+     * @param kind   how the recipe names its equipment
      */
     public S88ControlRecipe(String id, String batchId, S88RecipeKind kind) {
         super(id, kind);
@@ -99,6 +98,34 @@ public class S88ControlRecipe extends S88MasterRecipe {
         }
         if (sourceRecipeId != null && !sourceRecipeId.isBlank()) {
             addOtherInformation(S88OtherInformation.of(SOURCE_RECIPE_ID, sourceRecipeId));
+        }
+    }
+
+    /**
+     * The version of the master recipe this one was set from.
+     *
+     * @return the version, or {@code null} when this recipe does not say
+     */
+    public String getSourceRecipeVersion() {
+        S88OtherInformation info =
+                S88OtherInformation.find(getOtherInformation(), SOURCE_RECIPE_VERSION);
+        return info != null ? info.getFirstValue() : null;
+    }
+
+    /**
+     * Records the version of the master recipe this one was set from.
+     *
+     * @param sourceRecipeVersion version of the master, {@code null} to remove it
+     */
+    public void setSourceRecipeVersion(String sourceRecipeVersion) {
+        S88OtherInformation existing =
+                S88OtherInformation.find(getOtherInformation(), SOURCE_RECIPE_VERSION);
+        if (existing != null) {
+            removeOtherInformation(existing);
+        }
+        if (sourceRecipeVersion != null && !sourceRecipeVersion.isBlank()) {
+            addOtherInformation(S88OtherInformation.of(
+                    SOURCE_RECIPE_VERSION, sourceRecipeVersion));
         }
     }
 }

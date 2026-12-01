@@ -19,6 +19,7 @@
 package org.apache.plc4x.malbec.s88.data.impl;
 
 import org.apache.plc4x.malbec.s88.api.DataType;
+import org.apache.plc4x.malbec.s88.api.S88ControlRecipe;
 import org.apache.plc4x.malbec.s88.api.S88DataInterpretation;
 import org.apache.plc4x.malbec.s88.api.S88Depiction;
 import org.apache.plc4x.malbec.s88.api.S88EquipmentRequirement;
@@ -35,6 +36,7 @@ import org.apache.plc4x.malbec.s88.api.S88ProcedureStep;
 import org.apache.plc4x.malbec.s88.api.S88ProcedureTransition;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElement;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElementKind;
+import org.apache.plc4x.malbec.s88.api.S88RecipeKind;
 import org.apache.plc4x.malbec.s88.api.S88RecipeParameter;
 import org.apache.plc4x.malbec.s88.api.S88RecipeParameterType;
 import org.apache.plc4x.malbec.s88.api.S88RecipeRepository;
@@ -48,6 +50,7 @@ import org.mesa.xml.b2MML.BatchInformationDocument;
 import org.mesa.xml.b2MML.BatchParameterType;
 import org.mesa.xml.b2MML.BatchValueType;
 import org.mesa.xml.b2MML.ConstraintType;
+import org.mesa.xml.b2MML.ControlRecipeType;
 import org.mesa.xml.b2MML.DescriptionType;
 import org.mesa.xml.b2MML.FormulaType;
 import org.mesa.xml.b2MML.FromIDType;
@@ -132,25 +135,31 @@ public class BatchMLRecipeRepositoryImpl implements S88RecipeRepository {
             return null;
         }
 
-        S88MasterRecipe recipe = new S88MasterRecipe();
         try {
             BatchInformationDocument document =
                     BatchInformationDocument.Factory.parse(new ByteArrayInputStream(content));
-            int found = document.getBatchInformation().sizeOfMasterRecipeArray();
+            int masters = document.getBatchInformation().sizeOfMasterRecipeArray();
+            int controls = document.getBatchInformation().sizeOfControlRecipeArray();
+            int found = masters + controls;
             if (found > 1) {
-
                 throw new IllegalStateException("The recipe file holds " + found
                         + " recipes. A recipe file holds one, so opening this one is ambiguous.");
             }
-            if (found == 1) {
+            if (controls == 1) {
+                S88ControlRecipe control = new S88ControlRecipe();
+                readControl(document.getBatchInformation().getControlRecipeArray(0), control);
+                control.setKind(S88RecipeKind.INSTANCE);
+                return control;
+            }
+            S88MasterRecipe recipe = new S88MasterRecipe();
+            if (masters == 1) {
                 readMaster(document.getBatchInformation().getMasterRecipeArray(0), recipe);
             }
+            recipe.setKind(S88MasterRecipe.readStoredKind(recipe));
+            return recipe;
         } catch (XmlException | IOException e) {
             throw new IllegalStateException("The recipe file could not be read as a recipe.", e);
         }
-
-        recipe.setKind(S88MasterRecipe.readStoredKind(recipe));
-        return recipe;
     }
 
     /** The local name of the element at the root of the document. */
@@ -167,7 +176,11 @@ public class BatchMLRecipeRepositoryImpl implements S88RecipeRepository {
         }
         try (OutputStream output = storage.openOutput()) {
             BatchInformationDocument document = BatchInformationDocument.Factory.newInstance();
-            writeMaster(recipe, document.addNewBatchInformation().addNewMasterRecipe());
+            if (recipe instanceof S88ControlRecipe control) {
+                writeControl(control, document.addNewBatchInformation().addNewControlRecipe());
+            } else {
+                writeMaster(recipe, document.addNewBatchInformation().addNewMasterRecipe());
+            }
 
             XmlOptions options = new XmlOptions();
             options.setSavePrettyPrint();
@@ -185,24 +198,58 @@ public class BatchMLRecipeRepositoryImpl implements S88RecipeRepository {
         recipe.setVersion(identifierOf(xml.getVersion()));
         recipe.setVersionDate(dateOf(xml.getVersionDate()));
         readDescriptions(xml.getDescriptionArray(), recipe::addDescription);
-        readHeader(xml, recipe);
-        readRequirements(xml.getEquipmentRequirementArray(), recipe::addEquipmentRequirement);
-        if (xml.isSetFormula()) {
-            for (BatchParameterType parameter : xml.getFormula().getParameterArray()) {
+        readHeader(xml.getHeader(), recipe);
+        readCommonMasterFields(xml, recipe);
+    }
+
+    private void readControl(ControlRecipeType xml, S88ControlRecipe recipe) {
+        recipe.setId(identifierOf(xml.getID()));
+        recipe.setVersion(identifierOf(xml.getVersion()));
+        recipe.setVersionDate(dateOf(xml.getVersionDate()));
+        recipe.setBatchId(identifierOf(xml.getBatchID()));
+        readDescriptions(xml.getDescriptionArray(), recipe::addDescription);
+        readHeader(xml.getHeader(), recipe);
+        readCommonMasterFields(xml, recipe);
+    }
+
+    private void readCommonMasterFields(Object xml, S88MasterRecipe recipe) {
+        List<BatchEquipmentRequirementType> requirements;
+        List<RecipeElementType> elements;
+        List<org.mesa.xml.b2MML.OtherInformationType> otherInformation;
+        FormulaType formula = null;
+        ProcedureLogicType logic = null;
+        if (xml instanceof MasterRecipeType master) {
+            requirements = List.of(master.getEquipmentRequirementArray());
+            elements = List.of(master.getRecipeElementArray());
+            otherInformation = List.of(master.getOtherInformationArray());
+            formula = master.isSetFormula() ? master.getFormula() : null;
+            logic = master.isSetProcedureLogic() ? master.getProcedureLogic() : null;
+        } else {
+            ControlRecipeType control = (ControlRecipeType) xml;
+            requirements = List.of(control.getEquipmentRequirementArray());
+            elements = List.of(control.getRecipeElementArray());
+            otherInformation = List.of(control.getOtherInformationArray());
+            formula = control.isSetFormula() ? control.getFormula() : null;
+            logic = control.isSetProcedureLogic() ? control.getProcedureLogic() : null;
+        }
+        readRequirements(requirements.toArray(BatchEquipmentRequirementType[]::new),
+                recipe::addEquipmentRequirement);
+        if (formula != null) {
+            for (BatchParameterType parameter : formula.getParameterArray()) {
                 recipe.addFormulaParameter(readParameter(parameter));
             }
         }
-        if (xml.isSetProcedureLogic()) {
-            recipe.setProcedureLogic(readChart(xml.getProcedureLogic()));
+        if (logic != null) {
+            recipe.setProcedureLogic(readChart(logic));
         }
-        for (RecipeElementType element : xml.getRecipeElementArray()) {
+        for (RecipeElementType element : elements) {
             recipe.addRecipeElement(readElement(element));
         }
-        readOtherInformation(xml.getOtherInformationArray(), recipe::addOtherInformation);
+        readOtherInformation(otherInformation.toArray(org.mesa.xml.b2MML.OtherInformationType[]::new),
+                recipe::addOtherInformation);
     }
 
-    private void readHeader(MasterRecipeType xml, S88MasterRecipe recipe) {
-        HeaderType header = xml.getHeader();
+    private void readHeader(HeaderType header, S88MasterRecipe recipe) {
         if (header == null || header.sizeOfModificationLogArray() == 0) {
             return;
         }
@@ -215,19 +262,48 @@ public class BatchMLRecipeRepositoryImpl implements S88RecipeRepository {
     private void writeMaster(S88MasterRecipe recipe, MasterRecipeType xml) {
         writeIdentity(recipe, xml::addNewID, xml::addNewVersion, xml::addNewVersionDate);
         recipe.getDescriptions().forEach(text -> xml.addNewDescription().setStringValue(text));
-        writeHeader(recipe, xml);
-        recipe.getEquipmentRequirements().forEach(r -> writeRequirement(r, xml.addNewEquipmentRequirement()));
-        writeFormula(recipe, xml::addNewFormula);
-        writeChart(recipe, xml::addNewProcedureLogic);
-        recipe.getRecipeElements().forEach(element -> writeElement(element, xml.addNewRecipeElement()));
-        writeOtherInformation(recipe.getOtherInformation(), xml::addNewOtherInformation);
+        writeHeader(recipe, xml::addNewHeader);
+        writeCommonMasterFields(recipe, xml::addNewEquipmentRequirement,
+                xml::addNewFormula, xml::addNewProcedureLogic, xml::addNewRecipeElement,
+                xml::addNewOtherInformation);
     }
 
-    private void writeHeader(S88MasterRecipe recipe, MasterRecipeType xml) {
+    private void writeControl(S88ControlRecipe control, ControlRecipeType xml) {
+        writeIdentity(control, xml::addNewID, xml::addNewVersion, xml::addNewVersionDate);
+        control.getDescriptions().forEach(text -> xml.addNewDescription().setStringValue(text));
+        if (control.getBatchId() != null && !control.getBatchId().isBlank()) {
+            xml.addNewBatchID().setStringValue(control.getBatchId());
+        }
+        writeHeader(control, xml::addNewHeader);
+        writeCommonMasterFields(control, xml::addNewEquipmentRequirement,
+                xml::addNewFormula, xml::addNewProcedureLogic, xml::addNewRecipeElement,
+                xml::addNewOtherInformation);
+    }
+
+    private void writeCommonMasterFields(S88MasterRecipe recipe,
+                                         java.util.function.Supplier<BatchEquipmentRequirementType> requirement,
+                                         java.util.function.Supplier<FormulaType> formula,
+                                         java.util.function.Supplier<ProcedureLogicType> chart,
+                                         java.util.function.Supplier<RecipeElementType> element,
+                                         java.util.function.Supplier<org.mesa.xml.b2MML.OtherInformationType> info) {
+        recipe.getEquipmentRequirements().forEach(r -> writeRequirement(r, requirement.get()));
+        if (recipe.hasFormula()) {
+            FormulaType xml = formula.get();
+            recipe.getFormula().forEach(parameter -> writeParameter(parameter, xml.addNewParameter()));
+        }
+        if (recipe.hasProcedureLogic()) {
+            writeChart(recipe.getProcedureLogic(), chart.get());
+        }
+        recipe.getRecipeElements().forEach(source -> writeElement(source, element.get()));
+        writeOtherInformation(recipe.getOtherInformation(), info);
+    }
+
+    private void writeHeader(S88MasterRecipe recipe,
+                             java.util.function.Supplier<HeaderType> addHeader) {
         if (recipe.getLastModifiedDate() == null && recipe.getAuthor() == null) {
             return;
         }
-        ModificationLogType log = xml.addNewHeader().addNewModificationLog();
+        ModificationLogType log = addHeader.get().addNewModificationLog();
         if (recipe.getLastModifiedDate() != null && !recipe.getLastModifiedDate().isBlank()) {
             log.addNewModifiedDate().setCalendarValue(calendarOf(recipe.getLastModifiedDate()));
         }

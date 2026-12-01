@@ -23,15 +23,13 @@ import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
 import org.apache.plc4x.malbec.s88.api.S88OtherInformation;
 import org.apache.plc4x.malbec.s88.api.S88Recipe;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElement;
+import org.apache.plc4x.malbec.s88.api.S88RecipeKind;
 
 /**
  * Sets a master recipe for one batch, producing the control recipe that goes to the plant.
  * <p>
  * It takes a copy of the master, names the batch it is for, and records which master it came from.
- * <p>
- * A master recipe written by class says "a unit of this class". Setting it for a batch does not
- * turn it into a recipe for one particular unit, because which of the hundred free units this
- * batch gets is decided while the batch runs.
+ * The copy is addressed by equipment and keeps the master's class hints until somebody binds it.
  */
 public class SetControlRecipeUseCase {
 
@@ -47,7 +45,7 @@ public class SetControlRecipeUseCase {
      *
      * @param master  recipe to set, may not be {@code null}
      * @param batchId batch this run is for, may not be blank
-     * @return the control recipe, naming its equipment the same way the master did
+     * @return the control recipe, addressed by equipment and carrying the master's class hints
      * @throws IllegalArgumentException when there is no master, or no batch to set it for
      */
     public S88ControlRecipe from(S88MasterRecipe master, String batchId) {
@@ -62,8 +60,9 @@ public class SetControlRecipeUseCase {
         control.setId(ID_PREFIX + batchId);
         control.setBatchId(batchId);
         control.setSourceRecipeId(master.getId());
+        control.setSourceRecipeVersion(master.getVersion());
 
-        control.setKind(master.getKind());
+        control.setKind(S88RecipeKind.INSTANCE);
 
         S88Recipe structure = RecipeDeepCopy.copyRecipe(master);
         control.setVersion(structure.getVersion());
@@ -87,7 +86,8 @@ public class SetControlRecipeUseCase {
 
     private static boolean decidedHere(String id) {
         return S88OtherInformation.RECIPE_KIND.equalsIgnoreCase(id)
-                || S88ControlRecipe.SOURCE_RECIPE_ID.equalsIgnoreCase(id);
+                || S88ControlRecipe.SOURCE_RECIPE_ID.equalsIgnoreCase(id)
+                || S88ControlRecipe.SOURCE_RECIPE_VERSION.equalsIgnoreCase(id);
     }
 
     /** The control recipe produced by the last call to {@link #from(S88MasterRecipe, String)}. */

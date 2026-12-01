@@ -77,11 +77,11 @@ public final class PayloadValidator {
             errors.add("There is no batch request to prepare.");
             return;
         }
-        if (request.batchId() == null || request.batchId().isBlank()) {
-            errors.add("The batch has no id, so there is nothing to tell its run apart from any other.");
-        }
-        if (request.master() == null) {
-            errors.add("There is no master recipe to prepare.");
+        if (request.control() == null) {
+            errors.add("There is no control recipe to prepare.");
+        } else if (!request.control().hasBatchId()) {
+            errors.add("The batch has no id, so there is nothing to tell its run apart from any"
+                    + " other.");
         }
         if (request.plant() == null) {
             errors.add("This recipe has no frozen plant; create the recipe set with a plant.");

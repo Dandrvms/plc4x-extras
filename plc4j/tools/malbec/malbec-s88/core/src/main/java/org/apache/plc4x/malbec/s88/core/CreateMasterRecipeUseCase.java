@@ -60,6 +60,16 @@ public final class CreateMasterRecipeUseCase {
      * @return the new recipe
      * @throws IllegalArgumentException when the id is not a name a recipe can carry
      */
+    public static S88MasterRecipe execute(String id) {
+        return execute(id, S88RecipeKind.CLASS);
+    }
+
+    /**
+     * Builds a master recipe. A master is always written by class.
+     *
+     * @param id id of the recipe, must not be {@code null} or blank
+     * @return the new recipe
+     */
     public static S88MasterRecipe execute(String id, S88RecipeKind kind) {
         RecipeNameValidator.validate(null, id);
 

@@ -18,7 +18,6 @@
  */
 package org.apache.plc4x.malbec.s88.recipes.actions;
 
-import org.apache.plc4x.malbec.s88.api.S88RecipeKind;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,13 +32,12 @@ class NewRecipeDialogTest {
     }
 
     @Test
-    void theDraftKeepsTheDescriptionAndTheKind() {
+    void theDraftKeepsTheDescription() {
         NewRecipeDialog.RecipeDraft draft = new NewRecipeDialog.RecipeDraft(
-                "DEMO", "A recipe", S88RecipeKind.CLASS);
+                "DEMO", "A recipe");
 
         assertEquals("DEMO", draft.name());
         assertEquals("A recipe", draft.description());
-        assertEquals(S88RecipeKind.CLASS, draft.kind());
         assertEquals("DEMO.xml", draft.fileName());
     }
 }

@@ -22,11 +22,10 @@ import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
-import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
+import org.apache.plc4x.malbec.s88.api.S88ControlRecipe;
 import org.apache.plc4x.malbec.s88.api.S88PlantSnapshot;
 import org.apache.plc4x.malbec.s88.batch.builder.BatchPayloadFactory;
 import org.apache.plc4x.malbec.s88.batch.builder.BatchRequest;
@@ -61,8 +60,6 @@ import org.openide.windows.WindowManager;
 public final class RunSimulationAction extends AbstractAction implements ContextAwareAction {
 
     private static final long serialVersionUID = 1L;
-    private static final DateTimeFormatter BATCH_ID =
-            DateTimeFormatter.ofPattern("yyyyMMdd-HHmm");
 
     private final Lookup context;
 
@@ -85,7 +82,7 @@ public final class RunSimulationAction extends AbstractAction implements Context
 
     @Override
     public boolean isEnabled() {
-        return modelOf(context) != null;
+        return controlOf(context) != null;
     }
 
     @Override
@@ -95,6 +92,12 @@ public final class RunSimulationAction extends AbstractAction implements Context
 
     /** Runs a recipe from a view that already holds its editor state. */
     public static void run(RecipeEditorModel model, Window owner) {
+        if (!(model.getRecipe() instanceof S88ControlRecipe control)) {
+            DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
+                    "Only a control recipe can be run. Create a control recipe from the master.",
+                    NotifyDescriptor.WARNING_MESSAGE));
+            return;
+        }
         if (model.warning() != null) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
                     model.warning(), NotifyDescriptor.WARNING_MESSAGE));
@@ -108,16 +111,14 @@ public final class RunSimulationAction extends AbstractAction implements Context
         }
         S88PlantSnapshot plant = PlantSnapshotUseCase.of(model.plant());
         Path output = defaultOutput(model);
-        NewBatchDialog.BatchDetails details = new NewBatchDialog(owner,
-                model.getRecipe(), plant,
-                "BATCH-" + BATCH_ID.format(LocalDateTime.now()), output).showDialog();
+        NewBatchDialog.BatchDetails details =
+                new NewBatchDialog(owner, control, output).showDialog();
         if (details == null) {
             return;
         }
-        S88MasterRecipe copy = RecipeDeepCopy.copyMasterRecipe(model.getRecipe());
+        S88ControlRecipe copy = (S88ControlRecipe) RecipeDeepCopy.copyRecipe(control);
         EquipmentUidMigration.repair(copy, plant);
-        BatchRequest request = new BatchRequest(copy, plant, details.batchId(),
-                details.equipmentOverrides(), null);
+        BatchRequest request = new BatchRequest(copy, plant, Map.of(), null);
         PrepareResult prepared = BatchPayloadFactory.prepare(request);
         if (prepared.hasErrors()) {
             DialogDisplayer.getDefault().notify(new NotifyDescriptor.Message(
@@ -144,6 +145,12 @@ public final class RunSimulationAction extends AbstractAction implements Context
             return file.toPath().resolve("batch-output");
         }
         return Path.of(System.getProperty("user.home", "."), ".malbec", "batch-output");
+    }
+
+    private static S88ControlRecipe controlOf(Lookup lookup) {
+        RecipeEditorModel model = modelOf(lookup);
+        return model != null && model.getRecipe() instanceof S88ControlRecipe control
+                ? control : null;
     }
 
     private static RecipeEditorModel modelOf(Lookup lookup) {

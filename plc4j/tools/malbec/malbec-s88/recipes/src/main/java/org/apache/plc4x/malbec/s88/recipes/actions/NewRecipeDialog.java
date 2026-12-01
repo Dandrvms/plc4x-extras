@@ -26,16 +26,13 @@ import java.awt.Insets;
 import java.awt.Window;
 import java.util.Locale;
 import javax.swing.BorderFactory;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import org.apache.plc4x.malbec.s88.api.S88RecipeKind;
 
 /** Collects the name, description and kind of a new recipe. */
 final class NewRecipeDialog extends JDialog {
@@ -44,8 +41,6 @@ final class NewRecipeDialog extends JDialog {
 
     private final JTextField nameField = new JTextField(32);
     private final JTextArea descriptionField = new JTextArea(5, 32);
-    private final JRadioButton classButton = new JRadioButton("Class");
-    private final JRadioButton instanceButton = new JRadioButton("Instance", true);
     private final JLabel status = new JLabel(" ");
 
     private RecipeDraft result;
@@ -55,9 +50,6 @@ final class NewRecipeDialog extends JDialog {
         nameField.setText(suggestedName == null ? "" : suggestedName);
         descriptionField.setLineWrap(true);
         descriptionField.setWrapStyleWord(true);
-        ButtonGroup kinds = new ButtonGroup();
-        kinds.add(classButton);
-        kinds.add(instanceButton);
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createEmptyBorder(12, 12, 6, 12));
@@ -82,18 +74,6 @@ final class NewRecipeDialog extends JDialog {
         constraints.weightx = 1;
         constraints.weighty = 1;
         form.add(new JScrollPane(descriptionField), constraints);
-
-        constraints.gridx = 0;
-        constraints.gridy++;
-        constraints.fill = GridBagConstraints.NONE;
-        constraints.weightx = 0;
-        constraints.weighty = 0;
-        form.add(new JLabel("Type:"), constraints);
-        JPanel kindsPanel = new JPanel();
-        kindsPanel.add(classButton);
-        kindsPanel.add(instanceButton);
-        constraints.gridx = 1;
-        form.add(kindsPanel, constraints);
 
         JPanel south = new JPanel(new BorderLayout(8, 0));
         south.setBorder(BorderFactory.createEmptyBorder(6, 12, 12, 12));
@@ -128,14 +108,6 @@ final class NewRecipeDialog extends JDialog {
         return descriptionField;
     }
 
-    JRadioButton classButton() {
-        return classButton;
-    }
-
-    JRadioButton instanceButton() {
-        return instanceButton;
-    }
-
     private void create() {
         String name = normalizedName(nameField.getText());
         if (name.isEmpty()) {
@@ -148,9 +120,7 @@ final class NewRecipeDialog extends JDialog {
             nameField.requestFocusInWindow();
             return;
         }
-        S88RecipeKind kind = classButton.isSelected()
-                ? S88RecipeKind.CLASS : S88RecipeKind.INSTANCE;
-        result = new RecipeDraft(name, descriptionField.getText(), kind);
+        result = new RecipeDraft(name, descriptionField.getText());
         dispose();
     }
 
@@ -167,7 +137,7 @@ final class NewRecipeDialog extends JDialog {
     }
 
     /** What the creation dialog returns. */
-    static record RecipeDraft(String name, String description, S88RecipeKind kind) {
+    static record RecipeDraft(String name, String description) {
 
         String fileName() {
             return NewRecipeDialog.fileName(name);

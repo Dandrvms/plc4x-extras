@@ -23,14 +23,10 @@ import java.util.List;
 /**
  * Interface for load and save recipes.
  * <p>
- * What this reads and writes is a {@link S88MasterRecipe} and nothing else, and that is a statement
- * about what a recipe file is rather than a convenience. A recipe file holds authoring data: what
- * the engineer decided, before anyone picked a batch or a tank. The
- * {@link S88ControlRecipe the control recipe} that later comes out of it is runtime state, built by
- * binding a master to a plant for one run, and what is kept of that run once it has happened is a
- * production record rather than a recipe. Writing a control recipe into a recipe file would put a
- * derived artefact where the source lives, and the next read would treat it as if an engineer had
- * written it by hand.
+ * A recipe file holds either a {@link S88MasterRecipe master recipe} or an
+ * {@link S88ControlRecipe control recipe}. The master is written by class and is the source an
+ * engineer keeps. A control recipe is a copy of a master set for one batch; it is the one that can
+ * be run and is kept as its own recipe file.
  * <p>
  * One storage holds one recipe, the same way one storage holds one plant. A project holds many
  * recipes as many files, and the storage given to this interface is the one for whichever recipe is
