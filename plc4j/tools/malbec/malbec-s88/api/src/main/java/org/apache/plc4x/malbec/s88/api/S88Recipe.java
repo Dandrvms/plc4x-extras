@@ -160,6 +160,18 @@ public abstract class S88Recipe {
         }
     }
 
+    /**
+     * Replaces every description with one.
+     *
+     * @param description the description, {@code null} or blank to clear them
+     */
+    public void replaceDescription(String description) {
+        descriptions.clear();
+        if (description != null && !description.isBlank()) {
+            descriptions.add(description);
+        }
+    }
+
     /** What the recipe as a whole needs from the equipment. */
     public List<S88EquipmentRequirement> getEquipmentRequirements() {
         return Collections.unmodifiableList(equipmentRequirements);

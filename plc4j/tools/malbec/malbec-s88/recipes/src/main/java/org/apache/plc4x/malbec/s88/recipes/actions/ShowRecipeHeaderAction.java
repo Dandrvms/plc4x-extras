@@ -26,6 +26,7 @@ import org.apache.plc4x.malbec.s88.recipes.data.RecipeDataObject;
 import org.apache.plc4x.malbec.s88.recipes.editor.RecipeEditorModel;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
+import org.openide.awt.ActionReferences;
 import org.openide.awt.ActionRegistration;
 import org.openide.util.ContextAwareAction;
 import org.openide.util.Lookup;
@@ -36,7 +37,10 @@ import org.openide.windows.WindowManager;
 @ActionID(category = "Recipe",
         id = "org.apache.plc4x.malbec.s88.recipes.actions.ShowRecipeHeaderAction")
 @ActionRegistration(displayName = "Recipe Header", menuText = "Recipe Header")
-@ActionReference(path = "Menu/Recipe", position = 100)
+@ActionReferences({
+    @ActionReference(path = "Menu/Recipe", position = 100),
+    @ActionReference(path = "Loaders/text/b2mml-recipe+xml/Actions", position = 1150)
+})
 public final class ShowRecipeHeaderAction extends AbstractAction implements ContextAwareAction {
 
     private static final long serialVersionUID = 1L;
@@ -59,9 +63,7 @@ public final class ShowRecipeHeaderAction extends AbstractAction implements Cont
             return;
         }
         Window owner = WindowManager.getDefault().getMainWindow();
-        String fileName = model.getRecipeFile() == null ? null
-                : model.getRecipeFile().getNameExt();
-        new RecipeHeaderDialog(owner, model.getRecipe(), model.header(), fileName).setVisible(true);
+        new RecipeHeaderDialog(owner, model).setVisible(true);
     }
 
     @Override

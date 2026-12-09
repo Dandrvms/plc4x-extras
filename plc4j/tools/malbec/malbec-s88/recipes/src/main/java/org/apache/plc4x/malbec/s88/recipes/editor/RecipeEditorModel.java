@@ -534,6 +534,38 @@ public final class RecipeEditorModel {
     }
 
 
+    /**
+     * Updates the version and description of the header and writes the recipe.
+     *
+     * @throws IOException when the recipe cannot be written
+     */
+    public void updateHeader(S88RecipeHeader changed) throws IOException {
+        Objects.requireNonNull(changed, "changed");
+        S88MasterRecipe before = RecipeDeepCopy.copyMasterRecipe(recipe);
+        S88RecipeHeader previous = header;
+        Instant now = Instant.now();
+        String fileName = recipeFile == null ? changed.fileName() : recipeFile.getNameExt();
+        S88RecipeHeader saved = changed.withDefaults(now,
+                System.getProperty("user.name", S88RecipeHeader.UNKNOWN_AUTHOR))
+                .saved(now, fileName);
+        saved.applyTo(recipe);
+        recipe.replaceDescription(saved.description());
+        saving = true;
+        try {
+            repository.saveRecipe(recipe);
+        } catch (RuntimeException failure) {
+            recipe = before;
+            header = previous;
+            throw failure;
+        } finally {
+            saving = false;
+        }
+        header = saved;
+        savedPosition = undoRedo.position();
+        knownLastModified = lastModified(recipeFile);
+        fireChanged();
+    }
+
     public void revert() throws IOException {
         S88MasterRecipe reloaded = repository.loadRecipe();
         if (reloaded == null) {

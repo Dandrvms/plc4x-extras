@@ -40,6 +40,7 @@ import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
 import org.apache.plc4x.malbec.s88.api.S88ProcedureStep;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElement;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElementKind;
+import org.apache.plc4x.malbec.s88.api.S88RecipeHeader;
 import org.apache.plc4x.malbec.s88.core.ChartBranchingUseCase;
 import org.apache.plc4x.malbec.s88.core.ChartDeletionUseCase;
 import org.apache.plc4x.malbec.s88.core.CreateChartUseCase;
@@ -840,6 +841,24 @@ class RecipeEditorModelTest {
         assertTrue(reopened.getLinks().stream().anyMatch(link -> skipsFromOneTransitionToAnother(link)),
                 "and the line that goes round MIX is still there after the file, in: "
                         + reopened.getLinks());
+    }
+
+    @Test
+    void savingTheHeaderChangesTheVersionAndDescriptionInTheFile() throws IOException {
+        RecipeBytes.Memory storage = RecipeBytes.holding(SfcFixtures.lineal());
+        RecipeEditorModel model = RecipeBytes.openOn(storage);
+        S88RecipeHeader header = model.header();
+        S88RecipeHeader edited = new S88RecipeHeader("2.0", header.creationDate(),
+                header.lastModifiedDate(), header.author(), "New description", header.type(),
+                header.batchId(), header.sourceRecipeId(), header.sourceRecipeVersion(),
+                header.areaModelFile(), header.fileName());
+
+        model.updateHeader(edited);
+
+        RecipeEditorModel reopened = RecipeBytes.openOn(storage);
+        assertEquals("2.0", reopened.getRecipe().getVersion());
+        assertEquals(List.of("New description"), reopened.getRecipe().getDescriptions());
+        assertEquals("2.0", reopened.header().version());
     }
 
     @Test

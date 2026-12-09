@@ -36,12 +36,18 @@ public class Plc4xProjectImpl implements Project{
 
     private final FileObject fo;
     private final ProjectState ps;
+    private final Plc4xProjectMetadata metadata;
     private Lookup lkp;    
     
     
     public Plc4xProjectImpl(FileObject fo, ProjectState ps) {
         this.fo = fo;
         this.ps = ps;
+        this.metadata = Plc4xProjectMetadata.load(fo);
+    }
+
+    public Plc4xProjectMetadata getMetadata() {
+        return metadata;
     }
 
     @Override
@@ -57,6 +63,7 @@ public class Plc4xProjectImpl implements Project{
                 new Plc4xProjectLogicalViewImpl(this),
                 new Plc4xCustomizerProviderImpl(this),
                 new Plc4xGeneralPropertiesImpl(),
+                metadata,
                 new Plc4xPlantSubProjectProviderImpl(this));
         }
         return lkp;
@@ -75,7 +82,8 @@ public class Plc4xProjectImpl implements Project{
 
         @Override
         public String getDisplayName() {
-            return getName();
+            String name = metadata.getProjectName();
+            return name == null || name.isBlank() ? getName() : name;
         }
 
         @Override

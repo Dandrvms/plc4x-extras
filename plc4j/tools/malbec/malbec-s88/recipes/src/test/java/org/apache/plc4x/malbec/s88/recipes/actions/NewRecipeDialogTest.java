@@ -32,12 +32,14 @@ class NewRecipeDialogTest {
     }
 
     @Test
-    void theDraftKeepsTheDescription() {
+    void theDraftKeepsTheHeaderFields() {
         NewRecipeDialog.RecipeDraft draft = new NewRecipeDialog.RecipeDraft(
-                "DEMO", "A recipe");
+                "DEMO", "A recipe", "operator", "1.2");
 
         assertEquals("DEMO", draft.name());
         assertEquals("A recipe", draft.description());
+        assertEquals("operator", draft.author());
+        assertEquals("1.2", draft.version());
         assertEquals("DEMO.xml", draft.fileName());
     }
 }

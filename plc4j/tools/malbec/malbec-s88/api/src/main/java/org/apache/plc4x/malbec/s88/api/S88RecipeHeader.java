@@ -61,8 +61,16 @@ public record S88RecipeHeader(String version, String creationDate, String lastMo
     public static S88RecipeHeader createdMaster(String author, String description,
                                                  String areaModelFile, String fileName,
                                                  Instant now) {
+        return createdMaster(author, description, FIRST_VERSION, areaModelFile, fileName, now);
+    }
+
+    /** The header a new master recipe starts with, with the version the author chose. */
+    public static S88RecipeHeader createdMaster(String author, String description, String version,
+                                                 String areaModelFile, String fileName,
+                                                 Instant now) {
         String timestamp = timestamp(now);
-        return new S88RecipeHeader(FIRST_VERSION, timestamp, timestamp, authorName(author),
+        String initialVersion = version == null || version.isBlank() ? FIRST_VERSION : version;
+        return new S88RecipeHeader(initialVersion, timestamp, timestamp, authorName(author),
                 description, S88RecipeType.MASTER, null, null, null,
                 areaName(areaModelFile), fileName);
     }

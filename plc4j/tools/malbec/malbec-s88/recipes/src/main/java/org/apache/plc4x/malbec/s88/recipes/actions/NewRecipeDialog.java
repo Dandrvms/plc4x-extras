@@ -34,12 +34,15 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
-/** Collects the name, description and kind of a new recipe. */
+/** Collects the header fields of a new recipe. */
 final class NewRecipeDialog extends JDialog {
 
     private static final long serialVersionUID = 1L;
 
     private final JTextField nameField = new JTextField(32);
+    private final JTextField authorField =
+            new JTextField(System.getProperty("user.name", "unknown"), 32);
+    private final JTextField versionField = new JTextField("1.0", 12);
     private final JTextArea descriptionField = new JTextArea(5, 32);
     private final JLabel status = new JLabel(" ");
 
@@ -63,6 +66,26 @@ final class NewRecipeDialog extends JDialog {
         constraints.fill = GridBagConstraints.HORIZONTAL;
         constraints.weightx = 1;
         form.add(nameField, constraints);
+
+        constraints.gridx = 0;
+        constraints.gridy++;
+        constraints.fill = GridBagConstraints.NONE;
+        constraints.weightx = 0;
+        form.add(new JLabel("Author:"), constraints);
+        constraints.gridx = 1;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.weightx = 1;
+        form.add(authorField, constraints);
+
+        constraints.gridx = 0;
+        constraints.gridy++;
+        constraints.fill = GridBagConstraints.NONE;
+        constraints.weightx = 0;
+        form.add(new JLabel("Version:"), constraints);
+        constraints.gridx = 1;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.weightx = 1;
+        form.add(versionField, constraints);
 
         constraints.gridx = 0;
         constraints.gridy++;
@@ -104,6 +127,14 @@ final class NewRecipeDialog extends JDialog {
         return nameField;
     }
 
+    JTextField authorField() {
+        return authorField;
+    }
+
+    JTextField versionField() {
+        return versionField;
+    }
+
     JTextArea descriptionField() {
         return descriptionField;
     }
@@ -120,7 +151,14 @@ final class NewRecipeDialog extends JDialog {
             nameField.requestFocusInWindow();
             return;
         }
-        result = new RecipeDraft(name, descriptionField.getText());
+        String version = versionField.getText() == null ? "" : versionField.getText().trim();
+        if (version.isEmpty()) {
+            status.setText("A recipe needs a version.");
+            versionField.requestFocusInWindow();
+            return;
+        }
+        String author = authorField.getText() == null ? "" : authorField.getText().trim();
+        result = new RecipeDraft(name, descriptionField.getText(), author, version);
         dispose();
     }
 
@@ -137,7 +175,7 @@ final class NewRecipeDialog extends JDialog {
     }
 
     /** What the creation dialog returns. */
-    static record RecipeDraft(String name, String description) {
+    static record RecipeDraft(String name, String description, String author, String version) {
 
         String fileName() {
             return NewRecipeDialog.fileName(name);
