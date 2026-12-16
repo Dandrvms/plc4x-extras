@@ -34,6 +34,7 @@ import org.apache.plc4x.malbec.s88.api.S88MasterRecipe;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElementKind;
 import org.apache.plc4x.malbec.s88.api.S88RecipeElement;
 import org.apache.plc4x.malbec.s88.api.S88ProcedureLogic;
+import org.apache.plc4x.malbec.s88.api.S88ProcedureStep;
 import org.apache.plc4x.malbec.s88.api.S88PlantModel;
 import org.apache.plc4x.malbec.s88.api.S88PlantModelProvider;
 import org.apache.plc4x.malbec.s88.api.S88PlantSnapshot;
@@ -326,6 +327,46 @@ public final class RecipeEditorModel {
     public void editChartOf(S88RecipeElement step) {
         this.currentStepId = step == null ? null : step.getId();
         fireChanged();
+    }
+
+    public void navigateTo(S88RecipeElement element) {
+        if (element == null) {
+            editChartOf(null);
+            return;
+        }
+        S88RecipeElement target = recipe.findElement(element.getId()).orElse(null);
+        if (target == null) {
+            editChartOf(null);
+            return;
+        }
+        if (RecipeLevels.allowsSubChart(target.getKind())) {
+            editChartOf(target);
+            return;
+        }
+        S88RecipeElement owner = target.getParent();
+        if (owner == null) {
+            editChartOf(null);
+            return;
+        }
+        String box = boxOf(owner, target.getId());
+        if (box == null) {
+            editChartOf(owner);
+            return;
+        }
+        showChartNode(owner, box);
+    }
+
+    private static String boxOf(S88RecipeElement owner, String elementId) {
+        S88ProcedureLogic chart = owner.getProcedureLogic();
+        if (chart == null || elementId == null) {
+            return null;
+        }
+        for (S88ProcedureStep step : chart.getSteps()) {
+            if (elementId.equals(step.getRecipeElementId())) {
+                return step.getId();
+            }
+        }
+        return null;
     }
 
     /**

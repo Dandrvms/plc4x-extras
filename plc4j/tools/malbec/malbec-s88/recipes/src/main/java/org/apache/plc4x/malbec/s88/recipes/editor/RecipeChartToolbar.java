@@ -51,6 +51,7 @@ import org.apache.plc4x.malbec.s88.core.EditProcedureLogicUseCase;
 import org.apache.plc4x.malbec.s88.core.RecipeDeepCopy;
 import org.apache.plc4x.malbec.s88.core.RecipeLevels;
 import org.apache.plc4x.malbec.s88.core.StructureQueries;
+import org.openide.util.ImageUtilities;
 
 /**
  * The orders that change the chart of a recipe, as the same {@link Action} everywhere.
@@ -102,6 +103,28 @@ final class RecipeChartToolbar {
     private static final String MOVE_RIGHT = "moveRight";
     private static final String LOOP_STEP = "loopStep";
     private static final String LINK = "link";
+
+    private static final String ICON_ROOT =
+            "org/apache/plc4x/malbec/s88/recipes/editor/chart/";
+
+    private static final Map<String, String> ICONS = Map.ofEntries(
+            Map.entry(UP, "up.png"),
+            Map.entry(ADD_STEP, "ppointAdd.png"),
+            Map.entry(ADD_PARALLEL, "branches.png"),
+            Map.entry(ADD_BRANCH, "branch.png"),
+            Map.entry(ADD_OPTIONAL, "skipped_16.png"),
+            Map.entry(HOLD, "timer.png"),
+            Map.entry(INSERT_BEFORE, "shift_line_left.png"),
+            Map.entry(INSERT_AFTER, "shift_line_right.png"),
+            Map.entry(INSERT_BEFORE_FORK, "branch-badge.png"),
+            Map.entry(INSERT_AFTER_JOIN, "active_branch.png"),
+            Map.entry(LOOP_STEP, "loop.png"),
+            Map.entry(REMOVE_BRANCH, "row_delete.png"),
+            Map.entry(EQUIPMENT, "settings.png"),
+            Map.entry(VALUES, "edit_parameters.png"),
+            Map.entry(CONDITION, "If16.png"),
+            Map.entry(DELETE, "delete.png"),
+            Map.entry(LINK, "connection.gif"));
 
     private final RecipeChartView view;
     private final RecipeChartScene scene;
@@ -220,6 +243,17 @@ final class RecipeChartToolbar {
                 "Put a bar after the picked step that waits and goes back into the same step.",
                 ChartOp.LOOP_STEP, () -> change(ChartOp.LOOP_STEP, "Loop step"));
         buildLinkAction();
+        applyIcons();
+    }
+
+    private void applyIcons() {
+        for (Map.Entry<String, String> entry : ICONS.entrySet()) {
+            Action action = actions.get(entry.getKey());
+            if (action != null) {
+                action.putValue(Action.SMALL_ICON,
+                        ImageUtilities.loadImageIcon(ICON_ROOT + entry.getValue(), false));
+            }
+        }
     }
 
     /** Makes an order whose answer comes from {@link ChartCapabilities}. */
@@ -245,7 +279,8 @@ final class RecipeChartToolbar {
                 run(name, what);
             }
         };
-        action.putValue(Action.SHORT_DESCRIPTION, hint);
+        action.putValue(Action.SHORT_DESCRIPTION, name);
+        action.putValue(Action.LONG_DESCRIPTION, hint);
         action.setEnabled(when.getAsBoolean());
         whenItRuns.put(action, when);
         hints.put(action, hint);
@@ -266,7 +301,8 @@ final class RecipeChartToolbar {
                 view.showJoining(on);
             }
         };
-        link.putValue(Action.SHORT_DESCRIPTION,
+        link.putValue(Action.SHORT_DESCRIPTION, "Link");
+        link.putValue(Action.LONG_DESCRIPTION,
                 "Drag from one step to another to join them, with a transition in between."
                         + " Esc leaves this mode.");
         link.setEnabled(true);
@@ -290,14 +326,15 @@ final class RecipeChartToolbar {
             }
             ChartCapabilities.Capability answer = ask(op);
             action.setEnabled(answer.enabled());
-            action.putValue(Action.SHORT_DESCRIPTION,
+            action.putValue(Action.LONG_DESCRIPTION,
                     answer.enabled() ? hints.get(action) : answer.reason());
         }
         Action up = actions.get(UP);
         if (up != null) {
             String label = upLabel();
             up.putValue(Action.NAME, label);
-            up.putValue(Action.SHORT_DESCRIPTION, canGoUp()
+            up.putValue(Action.SHORT_DESCRIPTION, label);
+            up.putValue(Action.LONG_DESCRIPTION, canGoUp()
                     ? "Draw the chart of " + label.substring("Up to ".length())
                     : "The chart of the recipe is already on show");
         }
@@ -307,25 +344,35 @@ final class RecipeChartToolbar {
 
     /** Puts the orders in a bar of buttons. */
     void addTo(JToolBar bar) {
-        bar.add(actions.get(UP));
-        bar.add(actions.get(ADD_STEP));
-        bar.add(actions.get(ADD_PARALLEL));
-        bar.add(actions.get(ADD_BRANCH));
-        bar.add(actions.get(ADD_OPTIONAL));
-        bar.add(actions.get(HOLD));
+        addButton(bar, UP);
+        addButton(bar, ADD_STEP);
+        addButton(bar, ADD_PARALLEL);
+        addButton(bar, ADD_BRANCH);
+        addButton(bar, ADD_OPTIONAL);
+        addButton(bar, HOLD);
         bar.addSeparator();
-        bar.add(actions.get(INSERT_BEFORE));
-        bar.add(actions.get(INSERT_AFTER));
-        bar.add(actions.get(INSERT_BEFORE_FORK));
-        bar.add(actions.get(INSERT_AFTER_JOIN));
-        bar.add(actions.get(LOOP_STEP));
-        bar.add(actions.get(REMOVE_BRANCH));
-        bar.add(actions.get(EQUIPMENT));
-        bar.add(actions.get(VALUES));
-        bar.add(actions.get(CONDITION));
-        bar.add(actions.get(DELETE));
+        addButton(bar, INSERT_BEFORE);
+        addButton(bar, INSERT_AFTER);
+        addButton(bar, INSERT_BEFORE_FORK);
+        addButton(bar, INSERT_AFTER_JOIN);
+        addButton(bar, LOOP_STEP);
+        addButton(bar, REMOVE_BRANCH);
+        addButton(bar, EQUIPMENT);
+        addButton(bar, VALUES);
+        addButton(bar, CONDITION);
+        addButton(bar, DELETE);
         bar.addSeparator();
-        bar.add(new JToggleButton(actions.get(LINK)));
+        JToggleButton link = new JToggleButton(actions.get(LINK));
+        link.setHideActionText(true);
+        link.setFocusable(false);
+        bar.add(link);
+    }
+
+    private void addButton(JToolBar bar, String key) {
+        JButton button = new JButton(actions.get(key));
+        button.setHideActionText(true);
+        button.setFocusable(false);
+        bar.add(button);
     }
 
     /**

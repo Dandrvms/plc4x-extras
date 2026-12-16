@@ -82,6 +82,9 @@ public final class RecipeNodeFactory extends ChildFactory<DataObject> {
 
     @Override
     protected Node createNodeForKey(DataObject key) {
+        if (key instanceof RecipeDataObject recipe) {
+            return new RecipeRootNode(recipe);
+        }
         return key.getNodeDelegate();
     }
 
