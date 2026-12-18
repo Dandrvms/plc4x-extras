@@ -22,8 +22,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -68,7 +68,7 @@ public final class Plc4xProjectMetadata {
                 return metadata;
             }
             metadata.projectName = textOr(root, "name", metadata.projectName);
-            metadata.creationDate = textOr(root, "creationDate", metadata.creationDate);
+            metadata.creationDate = utcDate(textOr(root, "creationDate", metadata.creationDate));
             metadata.author = textOr(root, "author", metadata.author);
             metadata.description = textOr(root, "description", metadata.description);
             Element plant = child(root, PLANT);
@@ -103,8 +103,18 @@ public final class Plc4xProjectMetadata {
                 ? null : projectDirectory.getFileObject(FILE_NAME);
         Date date = file == null ? null : file.lastModified();
         Instant instant = date == null ? Instant.now() : date.toInstant();
-        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-                instant.atZone(ZoneId.systemDefault()));
+        return instant.toString();
+    }
+
+    private static String utcDate(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(value.trim()).toInstant().toString();
+        } catch (DateTimeParseException notAnOffset) {
+            return value;
+        }
     }
 
     public Plc4xProjectMetadata copy() {
@@ -137,7 +147,7 @@ public final class Plc4xProjectMetadata {
             Element root = document.createElement(ROOT);
             document.appendChild(root);
             append(document, root, "name", projectName);
-            append(document, root, "creationDate", creationDate);
+            append(document, root, "creationDate", utcDate(creationDate));
             append(document, root, "author", author);
             append(document, root, "description", description);
             Element plant = document.createElement(PLANT);

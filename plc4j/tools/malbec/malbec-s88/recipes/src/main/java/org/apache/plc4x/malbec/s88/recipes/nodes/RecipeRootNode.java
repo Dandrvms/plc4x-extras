@@ -27,7 +27,7 @@ import org.openide.util.ImageUtilities;
 final class RecipeRootNode extends FilterNode {
 
     private static final String ICON =
-            "org/apache/plc4x/malbec/s88/recipes/nodes/Receta_1.png";
+            "org/apache/plc4x/malbec/s88/recipes/nodes/config.png";
 
     RecipeRootNode(RecipeDataObject dataObject) {
         super(dataObject.getNodeDelegate(),

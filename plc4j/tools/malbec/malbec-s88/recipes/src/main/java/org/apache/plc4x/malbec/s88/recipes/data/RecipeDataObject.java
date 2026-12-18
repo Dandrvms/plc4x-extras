@@ -54,7 +54,7 @@ import org.openide.windows.TopComponent;
 )
 @DataObject.Registration(
         mimeType = "text/b2mml-recipe+xml",
-        iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/recipe.png",
+        iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/config.png",
         displayName = "#LBL_Recipe_LOADER",
         position = 300
 )
@@ -127,7 +127,7 @@ public class RecipeDataObject extends MultiDataObject implements UndoRedo.Provid
 
     @MultiViewElement.Registration(
             displayName = "XML",
-            iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/recipe.png",
+            iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/config.png",
             mimeType = MIME_TYPE,
             persistenceType = TopComponent.PERSISTENCE_ONLY_OPENED,
             preferredID = "RecipeXmlSource",

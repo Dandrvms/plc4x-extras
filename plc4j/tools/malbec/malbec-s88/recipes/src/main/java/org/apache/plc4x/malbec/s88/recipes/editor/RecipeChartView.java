@@ -54,7 +54,7 @@ import org.openide.windows.TopComponent;
  */
 @MultiViewElement.Registration(
         displayName = "Chart",
-        iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/recipe.png",
+        iconBase = "org/apache/plc4x/malbec/s88/recipes/nodes/config.png",
         mimeType = "text/b2mml-recipe+xml",
         persistenceType = TopComponent.PERSISTENCE_ONLY_OPENED,
         preferredID = "RecipeChart",

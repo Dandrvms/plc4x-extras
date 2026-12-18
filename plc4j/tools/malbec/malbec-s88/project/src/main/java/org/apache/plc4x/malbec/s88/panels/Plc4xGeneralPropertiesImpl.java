@@ -22,8 +22,10 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -40,7 +42,6 @@ import org.netbeans.spi.project.ui.support.ProjectCustomizer;
 import org.netbeans.spi.project.ui.support.ProjectCustomizer.Category;
 import org.openide.DialogDisplayer;
 import org.openide.NotifyDescriptor;
-import org.openide.filesystems.FileObject;
 import org.openide.util.Lookup;
 import org.openide.util.NbBundle;
 
@@ -48,6 +49,8 @@ public class Plc4xGeneralPropertiesImpl
         implements ProjectCustomizer.CompositeCategoryProvider {
 
     private static final String GENERAL = "General";
+    private static final DateTimeFormatter LOCAL_DATE =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
 
     @ProjectCustomizer.CompositeCategoryProvider.Registration(
             projectType = "org-plc4x-s88-project", position = 10)
@@ -76,7 +79,6 @@ public class Plc4xGeneralPropertiesImpl
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Project", projectTab(draft, project, category));
         tabs.addTab("Plant", plantTab(draft, category));
-        tabs.addTab("Directories", directoriesTab(project));
         category.setStoreListener(event -> save(project, metadata, draft, category));
         return tabs;
     }
@@ -86,7 +88,7 @@ public class Plc4xGeneralPropertiesImpl
         JPanel form = form();
         JTextField name = text(draft.getProjectName());
         JTextField author = text(draft.getAuthor());
-        JTextField creation = readOnly(draft.getCreationDate());
+        JTextField creation = readOnly(localDate(draft.getCreationDate()));
         JTextField directory = readOnly(project.getProjectDirectory().getPath());
         JTextArea description = area(draft.getDescription());
 
@@ -126,45 +128,6 @@ public class Plc4xGeneralPropertiesImpl
         add(form, "Mobile", mobile);
         add(form, "Email", email);
         return form;
-    }
-
-    private JComponent directoriesTab(Project project) {
-        JPanel form = form();
-        add(form, "Project", readOnly(project.getProjectDirectory().getPath()));
-        add(form, "Area models", readOnly(join(plantDirectories(project))));
-        add(form, "Recipes", readOnly(join(recipeDirectories(project))));
-        return form;
-    }
-
-    private static List<String> plantDirectories(Project project) {
-        List<String> directories = new ArrayList<>();
-        for (FileObject child : project.getProjectDirectory().getChildren()) {
-            if (child.isFolder() && child.getFileObject("plant.xml") != null) {
-                directories.add(child.getPath());
-            }
-        }
-        return directories;
-    }
-
-    private static List<String> recipeDirectories(Project project) {
-        List<String> directories = new ArrayList<>();
-        for (FileObject child : project.getProjectDirectory().getChildren()) {
-            if (!child.isFolder()) {
-                continue;
-            }
-            FileObject recipes = child.getFileObject("recipes");
-            if (recipes != null && recipes.isFolder()) {
-                directories.add(recipes.getPath());
-            }
-            if (child.getFileObject("recipes.cfg") != null) {
-                directories.add(child.getPath());
-            }
-        }
-        return directories;
-    }
-
-    private static String join(List<String> values) {
-        return values.isEmpty() ? "—" : String.join(System.lineSeparator(), values);
     }
 
     private static void save(Project project, Plc4xProjectMetadata metadata,
@@ -207,6 +170,17 @@ public class Plc4xGeneralPropertiesImpl
         JTextField field = text(value);
         field.setEditable(false);
         return field;
+    }
+
+    private static String localDate(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        try {
+            return LOCAL_DATE.format(OffsetDateTime.parse(value).toInstant());
+        } catch (DateTimeParseException notAnOffset) {
+            return value;
+        }
     }
 
     private static JTextArea area(String value) {

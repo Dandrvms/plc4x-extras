@@ -19,8 +19,6 @@
 package org.apache.plc4x.malbec.s88.api;
 
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 
@@ -118,8 +116,7 @@ public record S88RecipeHeader(String version, String creationDate, String lastMo
     }
 
     private static String timestamp(Instant now) {
-        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-                Objects.requireNonNull(now, "now").atZone(ZoneId.systemDefault()));
+        return Objects.requireNonNull(now, "now").toString();
     }
 
     /** Writes the header into the recipe, without adding the description twice. */

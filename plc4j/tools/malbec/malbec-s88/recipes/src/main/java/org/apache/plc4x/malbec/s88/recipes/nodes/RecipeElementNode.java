@@ -30,7 +30,7 @@ import org.openide.util.lookup.Lookups;
 final class RecipeElementNode extends AbstractNode {
 
     private static final String ICON =
-            "org/apache/plc4x/malbec/s88/recipes/nodes/Receta_1.png";
+            "org/apache/plc4x/malbec/s88/recipes/nodes/recipe.png";
 
     private final String elementId;
     private final String label;

@@ -712,8 +712,7 @@ private void writeStep(S88ProcedureStep source, StepType xml) {
             return null;
         }
         Calendar calendar = value.getCalendarValue();
-        return java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-                calendar.toInstant().atZone(calendar.getTimeZone().toZoneId()).toOffsetDateTime());
+        return calendar.toInstant().toString();
     }
 
     /**
@@ -758,7 +757,8 @@ private void writeStep(S88ProcedureStep source, StepType xml) {
     }
 
     private static Calendar calendarOf(String text) {
-        return GregorianCalendar.from(java.time.ZonedDateTime.parse(text));
+        return GregorianCalendar.from(
+                java.time.OffsetDateTime.parse(text).toInstant().atZone(java.time.ZoneOffset.UTC));
     }
 }
 
